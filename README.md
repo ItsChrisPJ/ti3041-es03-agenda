@@ -163,8 +163,8 @@ curl -X POST http://127.0.0.1:8000/api/contactos/ \
 
 ## 🌐 Despliegue en Producción (Vercel + Supabase)
 
-- **URL de la API en Producción**: `https://<tu-proyecto-es03>.vercel.app/api/`
+- **URL Pública de la API en Producción**: `https://ti3041-es03-agenda.vercel.app/api/`
+- **Endpoint de Estado**: `https://ti3041-es03-agenda.vercel.app/api/status/`
 - **Base de Datos**: PostgreSQL alojado en Supabase (AWS us-west-2).
-- Para desplegar:
   1. Configura en el panel de Vercel las variables de entorno (`host`, `port`, `database`, `user`, `password`, `SECRET_KEY`, `DEBUG=False`).
   2. Ejecuta `vercel --prod` o conecta el repositorio de GitHub.
