@@ -221,3 +221,7 @@ if additional_cors:
             CORS_ALLOWED_ORIGINS.append(clean_origin)
 
 CORS_ALLOW_CREDENTIALS = True
+
+# En desarrollo local permitir cualquier origen para evitar bloqueos de localhost/127.0.0.1 en navegadores como Brave
+if DEBUG:
+    CORS_ALLOW_ALL_ORIGINS = True
