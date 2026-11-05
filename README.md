@@ -168,3 +168,9 @@ curl -X POST http://127.0.0.1:8000/api/contactos/ \
 - **Base de Datos**: PostgreSQL alojado en Supabase (AWS us-west-2).
   1. Configura en el panel de Vercel las variables de entorno (`host`, `port`, `database`, `user`, `password`, `SECRET_KEY`, `DEBUG=False`).
   2. Ejecuta `vercel --prod` o conecta el repositorio de GitHub.
+
+---
+
+## 🎥 Video Explicativo (Demostración End-to-End)
+
+- **Enlace al Video (Google Drive)**: [Ver Video de Demostración ES03](https://drive.google.com/file/d/1MgzglV5iOcjIMc1DSFR75TjQVYB4pd0L/view?usp=drive_link)
