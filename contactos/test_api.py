@@ -229,3 +229,201 @@ class ContactoAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn('total_contactos', response.data)
         self.assertIn('proveedores', response.data)
+
+
+from unittest.mock import patch
+from django.test import override_settings
+from contactos.models import AnalisisIA, EventoTiempoReal
+from contactos.services.groq_service import (
+    GroqConfigError,
+    GroqInvalidResponseError,
+    GroqRateLimitError,
+    GroqTimeoutError,
+)
+
+
+class ES04AdvancedFeaturesTests(APITestCase):
+    """
+    Suite de pruebas ES04 para GroqCloud IA, Supabase Realtime (no-PII),
+    validaciones de entrada, manejo de errores (429/502/503/504) y stats ampliadas.
+    """
+
+    def setUp(self):
+        self.username = "niko"
+        self.password = "TheWorldMachine123!"
+        self.user = User.objects.create_user(
+            username=self.username,
+            password=self.password,
+            email="niko@oneshot.world",
+        )
+        self.contacto = Contacto.objects.create(
+            nombre="Dra. Kip Silverpoint",
+            telefono="+56 9 2222 3333",
+            correo="kip.research@inacap.cl",
+            direccion="Laboratorio de Robots, El Refugio",
+        )
+        token_resp = self.client.post(
+            reverse("token_obtain_pair"),
+            {"username": self.username, "password": self.password},
+            format="json",
+        )
+        self.access_token = token_resp.data["access"]
+        self.analyze_url = reverse("contacto-analizar-ia", args=[self.contacto.pk])
+        self.consultar_url = reverse("ia_consultar")
+        self.extraer_url = reverse("ia_extraer_contacto")
+        self.historial_url = reverse("ia_historial")
+        self.rt_config_url = reverse("realtime_config")
+        self.rt_eventos_url = reverse("realtime_eventos")
+
+    def auth(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.access_token}")
+
+    @patch("contactos.api_views.analizar_contacto")
+    def test_analizar_contacto_ia_success_persists_and_emits_realtime(self, mock_analizar):
+        mock_analizar.return_value = {
+            "categoria": "Academico",
+            "prioridad": "alta",
+            "etiquetas": ["inacap", "robotica", "investigacion"],
+            "resumen_perfil": "Investigadora principal en robotica aplicada en INACAP.",
+            "sugerencia_accion": "Coordinar reunion tecnica de laboratorio esta semana.",
+            "modelo": "openai/gpt-oss-120b",
+            "latencia_ms": 340,
+        }
+        self.auth()
+        res = self.client.post(self.analyze_url, format="json")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.contacto.refresh_from_db()
+        self.assertEqual(self.contacto.categoria_ia, "Academico")
+        self.assertEqual(self.contacto.prioridad_ia, "alta")
+        self.assertEqual(AnalisisIA.objects.filter(contacto=self.contacto, exito=True).count(), 1)
+        self.assertTrue(
+            EventoTiempoReal.objects.filter(
+                tipo_evento="ANALISIS_IA_COMPLETADO", entidad_id=self.contacto.id
+            ).exists()
+        )
+
+    @patch("contactos.api_views.analizar_contacto", side_effect=GroqConfigError("Sin GROQ_API_KEY"))
+    def test_analizar_contacto_ia_missing_key_returns_503(self, _mock):
+        self.auth()
+        res = self.client.post(self.analyze_url, format="json")
+        self.assertEqual(res.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(res.data["code"], "groq_not_configured")
+
+    @patch("contactos.api_views.analizar_contacto", side_effect=GroqRateLimitError("Rate limit"))
+    def test_analizar_contacto_ia_rate_limit_returns_429(self, _mock):
+        self.auth()
+        res = self.client.post(self.analyze_url, format="json")
+        self.assertEqual(res.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(res.data["code"], "groq_rate_limit")
+
+    @patch("contactos.api_views.analizar_contacto", side_effect=GroqTimeoutError("Timeout"))
+    def test_analizar_contacto_ia_timeout_returns_504(self, _mock):
+        self.auth()
+        res = self.client.post(self.analyze_url, format="json")
+        self.assertEqual(res.status_code, status.HTTP_504_GATEWAY_TIMEOUT)
+        self.assertEqual(res.data["code"], "groq_timeout")
+
+    @patch("contactos.api_views.analizar_contacto", side_effect=GroqInvalidResponseError("JSON invalido"))
+    def test_analizar_contacto_ia_invalid_json_returns_502(self, _mock):
+        self.auth()
+        res = self.client.post(self.analyze_url, format="json")
+        self.assertEqual(res.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertEqual(res.data["code"], "groq_invalid_response")
+
+    @patch("contactos.api_views.consultar_agenda_semantica")
+    def test_consulta_semantica_ia_success_returns_real_contacts(self, mock_consultar):
+        mock_consultar.return_value = {
+            "respuesta": "Se encontro a Dra. Kip Silverpoint como contacto academico de INACAP.",
+            "contactos_recomendados": [self.contacto.id],
+            "insights": ["1 contacto pertenece al dominio @inacap.cl"],
+            "accion_sugerida": "Priorizar seguimiento academico.",
+            "modelo": "openai/gpt-oss-120b",
+            "latencia_ms": 280,
+        }
+        self.auth()
+        res = self.client.post(
+            self.consultar_url,
+            {"pregunta": "Quienes son de INACAP?"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res.data["contactos_recomendados"]), 1)
+        self.assertEqual(res.data["contactos_recomendados"][0]["id"], self.contacto.id)
+
+    def test_consulta_semantica_ia_invalid_short_question_returns_400(self):
+        self.auth()
+        res = self.client.post(self.consultar_url, {"pregunta": "hi"}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @patch("contactos.api_views.extraer_contacto_desde_texto")
+    def test_extraer_contacto_ia_success(self, mock_extraer):
+        mock_extraer.return_value = {
+            "nombre": "Cedric el Piloto",
+            "correo": "cedric.flight@inacap.cl",
+            "telefono": "+56 9 9999 0000",
+            "direccion": "Hangar del Refugio",
+            "confianza": 0.96,
+            "notas": "Todos los campos extraidos.",
+            "modelo": "openai/gpt-oss-120b",
+            "latencia_ms": 250,
+        }
+        self.auth()
+        res = self.client.post(
+            self.extraer_url,
+            {"texto": "Cedric el Piloto, cedric.flight@inacap.cl, +56 9 9999 0000, Hangar del Refugio"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data["listo_para_guardar"])
+        self.assertEqual(res.data["borrador"]["correo"], "cedric.flight@inacap.cl")
+
+    def test_extraer_contacto_ia_invalid_short_text_returns_400(self):
+        self.auth()
+        res = self.client.post(self.extraer_url, {"texto": "corto"}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_historial_and_realtime_require_jwt(self):
+        self.assertEqual(self.client.get(self.historial_url).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.client.get(self.rt_config_url).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.client.get(self.rt_eventos_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+    @override_settings(
+        SUPABASE_URL="https://demo.supabase.co",
+        SUPABASE_ANON_KEY="demo-anon-key",
+        REALTIME_CHANNEL="world-machine-agenda",
+    )
+    def test_realtime_config_authenticated_and_crud_emits_no_pii_event(self):
+        self.auth()
+        cfg = self.client.get(self.rt_config_url)
+        self.assertEqual(cfg.status_code, status.HTTP_200_OK)
+        self.assertTrue(cfg.data["enabled"])
+        self.assertEqual(cfg.data["table"], "contactos_eventotiemporeal")
+
+        create_res = self.client.post(
+            reverse("contacto-list"),
+            {
+                "nombre": "Alula Bird",
+                "telefono": "+56 9 7777 8888",
+                "correo": "alula.es04@ruins.world",
+                "direccion": "El Valle, Santuario",
+            },
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+
+        ev_res = self.client.get(self.rt_eventos_url)
+        self.assertEqual(ev_res.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(len(ev_res.data), 1)
+        # Verificar que el evento no expone PII (correo ni telefono)
+        latest_label = ev_res.data[0]["etiqueta"]
+        self.assertNotIn("alula.es04@ruins.world", latest_label)
+        self.assertNotIn("+56 9 7777 8888", latest_label)
+
+    def test_stats_includes_es04_ai_and_realtime_fields(self):
+        self.auth()
+        res = self.client.get(reverse("contacto-stats"))
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("categorias_ia", res.data)
+        self.assertIn("prioridades_ia", res.data)
+        self.assertIn("total_analisis_ia", res.data)
+        self.assertIn("ultimos_eventos_count", res.data)

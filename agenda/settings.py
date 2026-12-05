@@ -174,6 +174,9 @@ REST_FRAMEWORK = {
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
     ),
+    'DEFAULT_THROTTLE_RATES': {
+        'ai_inference': os.getenv('AI_THROTTLE_RATE', '20/min'),
+    },
 }
 
 
@@ -222,6 +225,23 @@ if additional_cors:
 
 CORS_ALLOW_CREDENTIALS = True
 
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://ti3041-es03-cliente.*\.vercel\.app$",
+]
+
 # En desarrollo local permitir cualquier origen para evitar bloqueos de localhost/127.0.0.1 en navegadores como Brave
 if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = True
+
+
+# ==========================================
+# ES04 Integrations: GroqCloud AI & Supabase Realtime
+# ==========================================
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+GROQ_FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "llama-3.3-70b-versatile").strip()
+GROQ_TIMEOUT_SECONDS = int(os.getenv("GROQ_TIMEOUT_SECONDS", "25"))
+
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY", "").strip()
+REALTIME_CHANNEL = os.getenv("REALTIME_CHANNEL", "world-machine-agenda").strip()

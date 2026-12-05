@@ -1,7 +1,7 @@
 import csv
 from django.contrib import admin
 from django.http import HttpResponse
-from .models import Contacto
+from .models import AnalisisIA, Contacto, EventoTiempoReal
 
 # Branding y personalización del espacio de Django Admin
 admin.site.site_header = "Administración de Agenda de Contactos"
@@ -66,12 +66,28 @@ def exportar_contactos_csv(modeladmin, request, queryset):
 
 
 class ContactoAdmin(admin.ModelAdmin):
-    list_display = ("nombre", "telefono", "correo", "direccion")
+    list_display = ("nombre", "telefono", "correo", "categoria_ia", "prioridad_ia")
     search_fields = ("nombre", "correo")
-    list_filter = (ProveedorCorreoFilter,)
+    list_filter = (ProveedorCorreoFilter, "categoria_ia", "prioridad_ia")
     actions = (exportar_contactos_csv,)
     ordering = ("nombre",)
     list_per_page = 15
 
 
+class AnalisisIAAdmin(admin.ModelAdmin):
+    list_display = ("id", "tipo", "contacto", "usuario", "modelo", "latencia_ms", "exito", "creado_en")
+    list_filter = ("tipo", "exito", "modelo")
+    search_fields = ("entrada", "resumen")
+    readonly_fields = ("creado_en",)
+
+
+class EventoTiempoRealAdmin(admin.ModelAdmin):
+    list_display = ("id", "canal", "tipo_evento", "entidad_id", "actor", "categoria", "creado_en")
+    list_filter = ("tipo_evento", "categoria", "canal")
+    search_fields = ("etiqueta", "actor")
+    readonly_fields = ("creado_en",)
+
+
 admin.site.register(Contacto, ContactoAdmin)
+admin.site.register(AnalisisIA, AnalisisIAAdmin)
+admin.site.register(EventoTiempoReal, EventoTiempoRealAdmin)

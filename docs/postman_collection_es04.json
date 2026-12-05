@@ -1,0 +1,231 @@
+{
+  "info": {
+    "_postman_id": "es04-ti3041-world-machine-agenda",
+    "name": "TI3041 ES04 - Agenda The World Machine (JWT + GroqCloud IA + Realtime)",
+    "description": "Colección completa de pruebas exitosas y de error para Evaluación Sumativa 4.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "https://ti3041-es03-agenda.vercel.app" },
+    { "key": "supabase_url", "value": "https://jzhstyxgearyywpcrghp.supabase.co" },
+    { "key": "supabase_anon_key", "value": "<SUPABASE_ANON_KEY>" },
+    { "key": "access_token", "value": "" },
+    { "key": "contacto_id", "value": "11" }
+  ],
+  "item": [
+    {
+      "name": "1. Estado Publico y Autenticacion JWT",
+      "item": [
+        {
+          "name": "OK - GET /api/status/ (Publico)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/status/"
+          }
+        },
+        {
+          "name": "OK - POST /api/token/ (Login niko)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.access) { pm.collectionVariables.set('access_token', data.access); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"niko\",\"password\":\"TheWorldMachine123!\"}"
+            },
+            "url": "{{base_url}}/api/token/"
+          }
+        },
+        {
+          "name": "ERROR - GET /api/contactos/ sin JWT (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/contactos/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Caracteristica 1 - GroqCloud IA",
+      "item": [
+        {
+          "name": "OK - POST /api/contactos/{id}/analizar-ia/ (Clasificacion)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/contactos/{{contacto_id}}/analizar-ia/"
+          }
+        },
+        {
+          "name": "ERROR - POST /api/contactos/999999/analizar-ia/ (404 No encontrado)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/contactos/999999/analizar-ia/"
+          }
+        },
+        {
+          "name": "OK - POST /api/ia/consultar/ (Consulta Semantica)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"pregunta\":\"Quienes pertenecen a INACAP y cual es su prioridad?\"}"
+            },
+            "url": "{{base_url}}/api/ia/consultar/"
+          }
+        },
+        {
+          "name": "ERROR - POST /api/ia/consultar/ (400 Pregunta invalida)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"pregunta\":\"hi\"}"
+            },
+            "url": "{{base_url}}/api/ia/consultar/"
+          }
+        },
+        {
+          "name": "OK - POST /api/ia/extraer-contacto/ (Extraccion)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"texto\":\"Hola, soy Elena Rojas de INACAP Santiago, correo elena.rojas@inacap.cl, tel +56 9 7788 6655.\"}"
+            },
+            "url": "{{base_url}}/api/ia/extraer-contacto/"
+          }
+        },
+        {
+          "name": "ERROR - POST /api/ia/extraer-contacto/ (400 Texto corto)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{access_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"texto\":\"hola\"}"
+            },
+            "url": "{{base_url}}/api/ia/extraer-contacto/"
+          }
+        },
+        {
+          "name": "OK - GET /api/ia/historial/",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/ia/historial/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Caracteristica 2 - Supabase Realtime y RLS",
+      "item": [
+        {
+          "name": "OK - GET /api/realtime/config/ (Con JWT)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/realtime/config/"
+          }
+        },
+        {
+          "name": "ERROR - GET /api/realtime/config/ (401 Sin JWT)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/realtime/config/"
+          }
+        },
+        {
+          "name": "OK - GET /api/realtime/eventos/",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/realtime/eventos/"
+          }
+        },
+        {
+          "name": "ERROR - Supabase RLS bloqueo PII contactos_contacto (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "apikey", "value": "{{supabase_anon_key}}" },
+              { "key": "Authorization", "value": "Bearer {{supabase_anon_key}}" }
+            ],
+            "url": "{{supabase_url}}/rest/v1/contactos_contacto?select=*"
+          }
+        },
+        {
+          "name": "ERROR - Supabase RLS bloqueo escritura anon eventos (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{supabase_anon_key}}" },
+              { "key": "Authorization", "value": "Bearer {{supabase_anon_key}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"canal\":\"world-machine-agenda\",\"tipo_evento\":\"TEST\",\"etiqueta\":\"bloqueado\"}"
+            },
+            "url": "{{supabase_url}}/rest/v1/contactos_eventotiemporeal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Caracteristica 3 - Visualizacion 3D y Chart.js Stats",
+      "item": [
+        {
+          "name": "OK - GET /api/contactos/stats/ (Metricas 3D + Chart.js)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/contactos/stats/"
+          }
+        },
+        {
+          "name": "OK - GET /api/contactos/?categoria_ia=Academico",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }],
+            "url": "{{base_url}}/api/contactos/?categoria_ia=Academico"
+          }
+        },
+        {
+          "name": "ERROR - GET /api/contactos/stats/ (401 Sin JWT)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/contactos/stats/"
+          }
+        }
+      ]
+    }
+  ]
+}
