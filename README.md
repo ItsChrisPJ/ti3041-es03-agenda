@@ -20,6 +20,7 @@ Evolución oficial de la **Evaluación Sumativa 3 (ES03)** hacia la **Evaluació
 - **Estado y Metadatos Públicos:** `https://ti3041-es03-agenda.vercel.app/api/status/`
 - **Cliente Web SPA en Producción (Vercel):** `https://ti3041-es03-cliente.vercel.app/`
 - **Repositorio Cliente Web:** `https://github.com/ItsChrisPJ/ti3041-es03-cliente`
+- **Video Explicativo (Google Drive, 6m 23s):** https://drive.google.com/file/d/1iSPbQsIw39-MYl3cPJpcmsUkjrCQ94da/view?usp=sharing
 - **Credenciales de Evaluación (no sensibles / sandbox académico):**
   - Usuario API: `niko` | Contraseña: `TheWorldMachine123!`
 
